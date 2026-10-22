@@ -1,0 +1,42 @@
+# --- Node / frontend ---
+node_modules/
+.pnpm-store/
+.vite/
+dist/
+build/
+*.tsbuildinfo
+.next/
+.turbo/
+
+# --- Python / backend ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Infra ---
+.env
+.env.*
+!.env.example
+
+# --- Local data / uploads ---
+/tmp/
+*.parquet
+/uploads/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Secrets (defence in depth; gitleaks is the real check) ---
+*.pem
+*.key
+secrets/
