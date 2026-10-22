@@ -196,6 +196,31 @@ class TestExecution:
         )
         assert any(row["x"] is None for row in response.rows)
 
+    def test_timeline_is_chronological_without_an_explicit_sort(self, messy_catalog, messy_glob):
+        # A chart axis that comes back in an arbitrary order is not a chart.
+        response = run_query(
+            spec(
+                axes=Axes(x=ColumnRef(key="orderdate"), y=[ColumnRef(key="revenue")]),
+                time=TimeSpec(grain="month"),
+            ),
+            messy_catalog,
+            messy_glob,
+        )
+        dated = [row["x"] for row in response.rows if row["x"] is not None]
+        assert dated == sorted(dated)
+
+    def test_explicit_sort_wins_over_the_axis_order(self, messy_catalog, messy_glob):
+        response = run_query(
+            spec(
+                axes=Axes(x=ColumnRef(key="region"), y=[ColumnRef(key="revenue")]),
+                sort=SortSpec(by=ColumnRef(key="revenue"), dir="desc"),
+            ),
+            messy_catalog,
+            messy_glob,
+        )
+        values = [row["y_0"] for row in response.rows]
+        assert values == sorted(values, reverse=True)
+
     def test_auto_grain_is_chosen_from_the_span(self, messy_catalog, messy_glob):
         column = messy_catalog["orderdate"]
         grain = resolve_time_grain(messy_glob, column, "auto")

@@ -297,6 +297,12 @@ def compile_query(
             sql += f'\nORDER BY "x" {direction}'
         else:
             sql += f"\nORDER BY {quote_ident(sort_column.physical_name)} {direction}"
+    elif "x" in group_columns:
+        # Without an explicit sort, a chart axis is ordered by that axis. A
+        # timeline that comes back in an arbitrary order is not a timeline.
+        # DuckDB sorts nulls last, so the rows with no date land at the end
+        # instead of at the front.
+        sql += '\nORDER BY "x" ASC'
 
     sql += f"\nLIMIT {int(limit_override if limit_override is not None else spec.limit)}"
     if spec.offset:
