@@ -15,10 +15,14 @@ services:
       DASH_STORAGE_ROOT: /srv/api/data/storage
       DASH_SESSION_SECRET: ${DASH_SESSION_SECRET:-dev-secret-change-me}
       DASH_DEBUG: "false"
+      DASH_CORS_ORIGINS: '${DASH_CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173"]}'
     volumes:
       - api-data:/srv/api/data
     ports:
-      - "8000:8000"
+      # On the server this is bound to loopback: the web container reaches the
+      # API over the compose network, so the host port is only there for the
+      # local Vite dev server.
+      - "${DASH_API_BIND:-0.0.0.0}:${DASH_API_PORT:-8000}:8000"
     healthcheck:
       test:
         ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
@@ -35,7 +39,8 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "8081:80"
+      # Caddy reverse-proxies the site to this port on the server.
+      - "${DASH_WEB_PORT:-8081}:80"
     restart: unless-stopped
 
 volumes:

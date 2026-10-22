@@ -84,6 +84,28 @@ The frontend is then on <http://localhost:8081> and the API on
 <http://localhost:8000>. The API keeps its metadata in SQLite and its uploads
 and Parquet files in a named volume, so the data survives a restart.
 
+### On the server
+
+The app runs on the same VM as the portfolio and the URL shortener. Caddy is the
+only public entrypoint: it reverse-proxies `dashboard.fahmykamal.site` to this
+stack's published web port and puts a password in front of it, because the
+API's sign-up is open to anyone.
+
+```bash
+git clone https://github.com/fahmykamal/dashboard.git ~/dashboard
+cd ~/dashboard
+cp .env.example .env          # then set DASH_SESSION_SECRET
+docker compose up -d --build
+```
+
+`.env` is never committed. It carries the session secret and the port bindings:
+the API stays on loopback (the web container reaches it over the compose
+network) and the web container is published on `8081` for Caddy to proxy to.
+
+Pushes to `main` run CI (compose validate + image build) and then deploy over
+SSH, but only after the build passes. The images are built on the VM, so a
+deploy takes a few minutes.
+
 ### Locally
 
 Two terminals, Python 3.12+ and Node 20+:
@@ -115,12 +137,21 @@ python scripts/smoke_test.py
 
 # End-to-end through a real browser (needs the app running).
 cd apps/web && npm run test:browser
+
+# Editor regression: chart resizing and widget removal.
+cd apps/web && npm run test:regression
 ```
 
 The browser test drives Chrome: it signs up, uploads the messy fixture,
 imports it, opens the dataset, creates a dashboard, adds a widget, checks
 that the chart actually painted pixels, saves, reloads and checks that the
 widget came back.
+
+The regression test seeds its dataset through the API from inside the signed-in
+session and then works on the editor: it drags the resize handle and checks the
+chart grows, and it removes a widget and checks it leaves the canvas and the
+server. It needs the app running too, and `WEB_BASE` points it at a different
+stack.
 
 ### Layout
 

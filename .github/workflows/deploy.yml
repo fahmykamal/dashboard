@@ -1,0 +1,56 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose file
+        run: docker compose config --quiet
+      - name: Build the API image
+        run: docker compose build api
+      - name: Build the web image
+        run: docker compose build web
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write SSH key
+        run: |
+          echo "${{ secrets.VM_SSH_KEY_B64 }}" | base64 -d > key
+          chmod 600 key
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: 35.198.220.87
+          username: fahmykamal96
+          key_path: key
+          # The images are built on the VM, which is small and slow at it.
+          command_timeout: 30m
+          script: |
+            set -e
+            cd ~/dashboard
+            git pull --ff-only origin main
+            docker compose up -d --build
+            docker image prune -f
+            # The VM has ~10 GB of disk; the build cache is the first thing to
+            # fill it up.
+            docker builder prune -f --keep-storage 512MB
+            for i in $(seq 1 60); do
+              if curl -sf -o /dev/null http://127.0.0.1:8000/health \
+                && curl -sf -o /dev/null http://127.0.0.1:8081/; then
+                echo "dashboard healthy"
+                exit 0
+              fi
+              sleep 5
+            done
+            echo "health check failed after 5 minutes"
+            docker compose logs --tail=30
+            exit 1
