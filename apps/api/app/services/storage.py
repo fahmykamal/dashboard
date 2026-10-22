@@ -13,7 +13,6 @@ Layout (docs/01-data-model.md section 3):
 from __future__ import annotations
 
 import shutil
-import uuid
 from pathlib import Path
 from typing import Protocol
 
@@ -32,7 +31,7 @@ class Storage(Protocol):
 class LocalStorage:
     def __init__(self, root: Path | None = None) -> None:
         settings = get_settings()
-        self.root = (root or settings.storage_path)
+        self.root = root or settings.storage_path
         self.root.mkdir(parents=True, exist_ok=True)
 
     # -- paths --------------------------------------------------------------
@@ -50,7 +49,7 @@ class LocalStorage:
 
     def save_upload(self, tenant_id: str, dataset_id: str, filename: str, data: bytes) -> Path:
         safe = Path(filename).name or "upload"
-        target_dir = self.dataset_dir(tenant_id, dataset_id) / "source" / str(uuid.uuid4())
+        target_dir = self.dataset_dir(tenant_id, dataset_id) / "source"
         target_dir.mkdir(parents=True, exist_ok=True)
         path = target_dir / safe
         path.write_bytes(data)
@@ -66,9 +65,7 @@ class LocalStorage:
         directory = self.sheet_dir(tenant_id, dataset_id, sheet_id)
         return str(directory / "*.parquet")
 
-    def existing_parquet_files(
-        self, tenant_id: str, dataset_id: str, sheet_id: str
-    ) -> list[Path]:
+    def existing_parquet_files(self, tenant_id: str, dataset_id: str, sheet_id: str) -> list[Path]:
         directory = self.sheet_dir(tenant_id, dataset_id, sheet_id)
         return sorted(directory.glob("*.parquet"))
 

@@ -7,6 +7,7 @@ touches a file format directly.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -119,10 +120,9 @@ def open_workbook(path: Path) -> Workbook:
             hidden = bool(getattr(meta, "hidden", False)) if meta is not None else False
             sheets.append(SheetData(name=name, ordinal=ordinal, rows=rows, hidden=hidden))
     finally:
-        try:
+        # Closing must never mask the real error.
+        with contextlib.suppress(Exception):
             wb.close()
-        except Exception:  # noqa: BLE001, S110 - closing must never mask the real error
-            pass
 
     if not sheets:
         raise WorkbookError("EMPTY_FILE", "This workbook has no sheets.")

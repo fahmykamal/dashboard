@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from app.services.ingest.detect import normalize_key
@@ -224,16 +224,15 @@ def infer_date_format(values: list[Any]) -> tuple[str | None, bool]:
     for fmt, hits in scores.items():
         if fmt == best[0]:
             continue
-        if fmt in _AMBIGUOUS and best[0] in _AMBIGUOUS:
-            if hits / total >= 0.9:
-                # Only disambiguate if some value has a day component > 12.
-                if any(
-                    (p := _first_components(v)) and (p[0] > 12 or p[1] > 12)
-                    for v in samples
-                    if isinstance(v, str)
-                ):
-                    continue
-                return best[0], True
+        if fmt in _AMBIGUOUS and best[0] in _AMBIGUOUS and hits / total >= 0.9:
+            # Only disambiguate if some value has a day component > 12.
+            if any(
+                (p := _first_components(v)) and (p[0] > 12 or p[1] > 12)
+                for v in samples
+                if isinstance(v, str)
+            ):
+                continue
+            return best[0], True
 
     return best[0], False
 
@@ -316,7 +315,7 @@ def infer_column_type(name: str, values: list[Any]) -> ColumnType:
     `values` should be the raw cell values for that column.
     """
     non_null = [v for v in values if not is_empty(v)]
-    total = len(values)
+    len(values)
     result = ColumnType()
     if not non_null:
         result.coerce = lambda v: None
@@ -335,7 +334,6 @@ def infer_column_type(name: str, values: list[Any]) -> ColumnType:
     # 2. Date / datetime.
     date_format, ambiguous = infer_date_format(non_null)
     if date_format:
-        native = date_format == "native"
         parsed = [
             (v.date() if isinstance(v, dt.datetime) else v)
             if isinstance(v, (dt.date, dt.datetime))
@@ -406,9 +404,14 @@ def _looks_like_geo_codes(values: list[Any]) -> bool:
         if not isinstance(v, str):
             return False
         text = v.strip()
-        if len(text) == 2 and text.isalpha() and text.isupper():
-            seen += 1
-        elif len(text) == 3 and text.isalpha() and text.isupper():
+        if (
+            len(text) == 2
+            and text.isalpha()
+            and text.isupper()
+            or len(text) == 3
+            and text.isalpha()
+            and text.isupper()
+        ):
             seen += 1
         else:
             return False

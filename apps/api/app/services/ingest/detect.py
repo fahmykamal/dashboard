@@ -140,8 +140,7 @@ def detect_region(sheet: SheetData, header_row_index: int | None = None) -> Regi
     for i in range(grid_width):
         has_header = i < len(header_values) and bool(header_values[i])
         has_data = any(
-            i < len(row) and not is_empty(row[i])
-            for row in sheet.rows[header_row_index + 1 :]
+            i < len(row) and not is_empty(row[i]) for row in sheet.rows[header_row_index + 1 :]
         )
         if has_header or has_data:
             kept.append(i)
@@ -165,9 +164,7 @@ def detect_region(sheet: SheetData, header_row_index: int | None = None) -> Regi
         data_rows.append(trimmed)
 
     # Re-index the header onto the kept columns.
-    header_values = [
-        header_values[i] if i < len(header_values) else "" for i in kept
-    ]
+    header_values = [header_values[i] if i < len(header_values) else "" for i in kept]
 
     # A header cell that is blank but has data beneath it still needs a name.
     seen: dict[str, int] = {}
@@ -204,9 +201,7 @@ def score_sheet(sheet: SheetData) -> float:
     density = min(1.0, len(region.data_rows) / 50)
 
     # How many rows share the same non-empty column pattern (a tabular block).
-    patterns = [
-        tuple(bool(not is_empty(v)) for v in row) for row in region.data_rows[:200]
-    ]
+    patterns = [tuple(bool(not is_empty(v)) for v in row) for row in region.data_rows[:200]]
     if patterns:
         most_common = max(patterns.count(p) for p in set(patterns))
         tabularity = most_common / len(patterns)

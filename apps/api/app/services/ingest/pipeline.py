@@ -18,7 +18,13 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from app.services.ingest.detect import Region, clean_header, detect_region, normalize_key, score_sheet
+from app.services.ingest.detect import (
+    Region,
+    clean_header,
+    detect_region,
+    normalize_key,
+    score_sheet,
+)
 from app.services.ingest.reader import SheetData, Workbook, WorkbookError, is_empty, open_workbook
 from app.services.ingest.typing import ColumnType, infer_column_type
 
@@ -141,7 +147,9 @@ def _profile_column(
     try:
         array = pa.array(non_null, type=_ARROW_TYPES[column_type.data_type])
         counts = pc.value_counts(array)
-        pairs = list(zip(counts.field("values").to_pylist(), counts.field("counts").to_pylist()))
+        values = counts.field("values").to_pylist()
+        frequencies = counts.field("counts").to_pylist()
+        pairs = list(zip(values, frequencies, strict=True))
         column.distinct_count = len(pairs)
         column.distinct_exact = len(coerced) <= 1_000_000
         pairs.sort(key=lambda p: (-p[1], str(p[0])))
@@ -212,7 +220,9 @@ def build_sheet(
 
     columns: list[IngestedColumn] = []
     for i, (name, ctype) in enumerate(zip(header_names, types, strict=True)):
-        column = _profile_column(name, i, [row[i] if i < len(row) else None for row in region.data_rows], ctype)
+        column = _profile_column(
+            name, i, [row[i] if i < len(row) else None for row in region.data_rows], ctype
+        )
         column.key = keys[i]
         columns.append(column)
 
@@ -271,10 +281,13 @@ def ingest_workbook(
     output_root: Path,
     header_row_override: int | None = None,
     sheet_names: list[str] | None = None,
+    header_rows: dict[str, int] | None = None,
 ) -> IngestResult:
     """Read a workbook and materialise it as Parquet.
 
     `output_root` is the directory that will hold one subdirectory per sheet.
+    `header_rows` maps a sheet name to the row the user confirmed as the header,
+    which overrides the automatic detection for that sheet only.
     """
     workbook: Workbook = open_workbook(path)
 
@@ -285,10 +298,13 @@ def ingest_workbook(
 
     sheets: list[IngestedSheet] = []
     for sheet in selected:
-        region = detect_region(
-            sheet,
-            header_row_override - 1 if header_row_override else None,
-        )
+        override = None
+        if header_rows and sheet.name in header_rows:
+            override = header_rows[sheet.name]
+        elif header_row_override:
+            override = header_row_override
+
+        region = detect_region(sheet, override - 1 if override else None)
         if not region.data_rows:
             continue
         # A single column of prose is a notes tab, not a data tab.
