@@ -43,7 +43,9 @@ jobs:
             # The VM has ~10 GB of disk; the build cache is the first thing to
             # fill it up.
             docker builder prune -f --keep-storage 512MB
-            for i in $(seq 1 60); do
+            # The first build on the VM is slow: it compiles the web app and
+            # installs the API's wheels on a small machine.
+            for i in $(seq 1 120); do
               if curl -sf -o /dev/null http://127.0.0.1:8000/health \
                 && curl -sf -o /dev/null http://127.0.0.1:8081/; then
                 echo "dashboard healthy"
@@ -51,6 +53,6 @@ jobs:
               fi
               sleep 5
             done
-            echo "health check failed after 5 minutes"
+            echo "health check failed after 10 minutes"
             docker compose logs --tail=30
             exit 1
