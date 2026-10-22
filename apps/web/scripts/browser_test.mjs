@@ -7,13 +7,14 @@
  */
 
 import puppeteer from 'puppeteer-core'
+import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..', '..', '..')
 const fixture = resolve(repoRoot, 'apps', 'api', 'tests', 'fixtures', 'messy_sales.xlsx')
-const shots = process.env.SHOT_DIR ?? 'C:\\Users\\SCTSB062\\AppData\\Local\\Temp\\opencode'
+const shots = process.env.SHOT_DIR ?? resolve(tmpdir(), 'opencode')
 
 const BASE = process.env.WEB_BASE ?? 'http://127.0.0.1:5173'
 const CHROME =

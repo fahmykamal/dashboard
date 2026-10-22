@@ -165,7 +165,7 @@ export function DashboardEditorPage() {
               rowHeight={40}
               margin={[16, 16]}
               containerPadding={[16, 16]}
-              dragConfig={{ handle: '.widget-header' }}
+              dragConfig={{ handle: '.widget-header', cancel: '.widget-actions' }}
               resizeConfig={{ handles: ['se'] }}
               onLayoutChange={(_, nextLayouts) => {
                 const converted = toGridLayouts(nextLayouts)
