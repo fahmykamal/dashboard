@@ -80,7 +80,7 @@ merely broken on screen.
 docker compose up --build
 ```
 
-The frontend is then on <http://localhost:8080> and the API on
+The frontend is then on <http://localhost:8081> and the API on
 <http://localhost:8000>. The API keeps its metadata in SQLite and its uploads
 and Parquet files in a named volume, so the data survives a restart.
 
