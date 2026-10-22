@@ -5,8 +5,10 @@
 > confirm what the system inferred, pick chart types and columns, and share the
 > result.
 
-**Status: planning.** No code written yet — this repo currently contains the
-specification.
+**Status: working vertical slice.** The specification is here, and so is a running
+implementation of the core loop: upload a spreadsheet, confirm what the system
+inferred, build a dashboard from it, and see the charts render. See
+[Running it](#running-it) below.
 
 ## The idea in one paragraph
 
@@ -59,16 +61,101 @@ merely broken on screen.
 
 | Layer | Choice |
 | --- | --- |
-| Frontend | React 18 + TypeScript + Vite, **Apache ECharts**, `react-grid-layout`, TanStack Query, Zustand |
-| Backend | FastAPI (Python), Pydantic v2, SQLAlchemy 2, Alembic |
+| Frontend | React 19 + TypeScript + Vite 7, **Apache ECharts 6**, `react-grid-layout` 2, TanStack Query, Zustand |
+| Backend | FastAPI (Python), Pydantic v2, SQLAlchemy 2 |
 | Excel | `python-calamine` (fast, handles xls/xlsx/xlsm/ods/xlsb) + `pyarrow` |
 | Connectors | Pluggable `Connector` interface — file upload first, then Google Sheets, S3, databases |
 | Query engine | DuckDB over Parquet |
-| Metadata | PostgreSQL 16 with row-level security |
-| Storage | S3 (MinIO in dev) — raw uploads + Parquet, per-tenant prefixes |
-| Jobs | Redis + `arq` |
-| Billing | Stripe |
+| Metadata | SQLite locally, PostgreSQL 16 in production |
+| Storage | Local volume in development, S3 (MinIO in dev) in production |
+| Jobs | Redis + `arq` (planned) |
+| Billing | Stripe (planned) |
 | Deploy | Docker; ECS/Fargate or Fly.io in prod |
+
+## Running it
+
+### With Docker
+
+```bash
+docker compose up --build
+```
+
+The frontend is then on <http://localhost:8080> and the API on
+<http://localhost:8000>. The API keeps its metadata in SQLite and its uploads
+and Parquet files in a named volume, so the data survives a restart.
+
+### Locally
+
+Two terminals, Python 3.12+ and Node 20+:
+
+```bash
+# API
+cd apps/api
+uv venv && uv pip install -e ".[dev]"
+uvicorn app.main:app --reload --port 8000
+
+# Frontend
+cd apps/web
+npm install
+npm run dev
+```
+
+The frontend is on <http://localhost:5173> and proxies `/api` to the API, so
+the session cookie works without any CORS configuration.
+
+### Tests
+
+```bash
+cd apps/api && pytest tests -q      # 75 backend tests
+cd apps/api && ruff check app tests
+cd apps/web && npm run typecheck && npm run build
+
+# End-to-end through the API.
+python scripts/smoke_test.py
+
+# End-to-end through a real browser (needs the app running).
+cd apps/web && npm run test:browser
+```
+
+The browser test drives Chrome: it signs up, uploads the messy fixture,
+imports it, opens the dataset, creates a dashboard, adds a widget, checks
+that the chart actually painted pixels, saves, reloads and checks that the
+widget came back.
+
+### Layout
+
+```
+apps/
+  api/         FastAPI service: ingest, query, charts, auth, datasets, dashboards
+  web/         React app: upload, dataset browser, dashboard editor, chart renderer
+docs/          The specification this implementation follows
+scripts/       End-to-end smoke test against a running API
+```
+
+## What works today
+
+- Upload Excel/ODS/CSV, with header-row detection you can correct before
+  anything is ingested.
+- Column profiling with inferred types and roles: dimension, measure, temporal,
+  identifier, boolean.
+- A structured query layer. The client sends axes and aggregates, never SQL
+  or a file path; the server resolves columns against the dataset catalog,
+  compiles to SQL with bound parameters and runs it with DuckDB.
+- Chart validity rules: the API says which chart types a dataset can support
+  and why not for the rest.
+- A dashboard editor with a drag-and-resize canvas, a widget builder, and
+  eighteen chart types rendered from one ECharts path.
+- Multi-tenant sessions, and every lookup scoped by the tenant that owns it.
+
+## What is not built yet
+
+- Sharing: there is no public, read-only dashboard link yet.
+- Live sources: only file upload exists. The connector interface the other
+  sources will implement is specified but not coded.
+- PostgreSQL, S3, background jobs and billing: the configuration is ready for
+  them, the code is not written.
+- The `map` chart is a labelled bubble ranking, not a geographic projection.
+  It needs a GeoJSON asset that is not in the repository yet.
 
 ## Documentation
 
@@ -87,17 +174,23 @@ merely broken on screen.
 
 ## Where to start
 
-**M0 — the spike (5 days), before any scaffolding.** It answers the questions the
-whole product depends on:
+The questions the whole product depends on, and where each one is answered now:
 
-1. Is `calamine` fast enough, and does it read every format we need?
-2. How accurate is header detection on *real* customer spreadsheets?
-3. Is DuckDB-over-S3-Parquet fast enough?
-4. Can an ECharts option built purely from JSON look good without per-type tuning?
-5. Is the `QuerySpec` → SQL builder simple enough to validate server-side?
+1. Is `calamine` fast enough, and does it read every format we need? — **Yes.**
+   `python-calamine` reads xls, xlsx, xlsm, ods and xlsb.
+2. How accurate is header detection on *real* customer spreadsheets? — **Not yet.**
+   The detector handles titles above the header, blank leading rows and unit
+   rows, but it has only been tested against our own fixtures.
+3. Is DuckDB-over-Parquet fast enough? — **Yes**, over a local volume. S3 is not
+   wired up.
+4. Can an ECharts option built purely from JSON look good without per-type
+   tuning? — **Mostly.** Eighteen chart types render from one path; the per-type
+   polish in `docs/04-chart-spec.md` is not finished.
+5. Is the `QuerySpec` → SQL builder simple enough to validate server-side? —
+   **Yes.** It is validated before it compiles.
 
 The single most valuable asset to build early is a **corpus of real messy
-spreadsheets** (`tests/fixtures/excel/`). Every parser bug found in production
+spreadsheets** (`apps/api/tests/fixtures/`). Every parser bug found in production
 becomes a fixture, and the corpus grows relentlessly.
 
 ## Milestones

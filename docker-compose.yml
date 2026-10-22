@@ -1,0 +1,42 @@
+# Local stack: the API, the built frontend and the volume they share.
+#
+# The API keeps its metadata in SQLite and its uploads and Parquet files on
+# a mounted volume, which is what the code does today. Postgres, S3 and Redis
+# are the production targets from the specification and are not wired up yet.
+
+name: dashboard
+
+services:
+  api:
+    build:
+      context: ./apps/api
+    environment:
+      DASH_DATABASE_URL: sqlite:////srv/api/data/dashboard.db
+      DASH_STORAGE_ROOT: /srv/api/data/storage
+      DASH_SESSION_SECRET: ${DASH_SESSION_SECRET:-dev-secret-change-me}
+      DASH_DEBUG: "false"
+    volumes:
+      - api-data:/srv/api/data
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./apps/web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  api-data:
