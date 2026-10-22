@@ -12,7 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 Aggregate = Literal[
-    "sum", "avg", "count", "count_distinct", "min", "max", "median", "p90", "stddev"
+    "sum", "avg", "count", "count_distinct", "min", "max", "median", "p90", "stddev", "raw"
 ]
 FilterOp = Literal[
     "eq",

@@ -77,6 +77,14 @@ class TestCompilation:
         with pytest.raises(QueryValidationError):
             compile_query(spec(), messy_catalog, "/tmp/x/*.parquet")
 
+    def test_raw_selection_cannot_be_grouped(self, messy_catalog):
+        query = spec(
+            axes=Axes(x=ColumnRef(key="region"), y=[ColumnRef(key="revenue", agg="raw")])
+        )
+        with pytest.raises(QueryValidationError) as exc:
+            compile_query(query, messy_catalog, "/tmp/x/*.parquet")
+        assert exc.value.code == "QUERY_VALIDATION_FAILED"
+
 
 class TestExecution:
     def test_revenue_by_region(self, messy_catalog, messy_glob):
@@ -107,6 +115,18 @@ class TestExecution:
             messy_glob,
         )
         assert response.rows[0]["y_0"] >= 100
+
+    def test_raw_selection_returns_individual_rows(self, messy_catalog, messy_glob):
+        # A scatter plot or a histogram needs the individual values, not an
+        # aggregate, so "raw" selects the column as-is.
+        response = run_query(
+            spec(axes=Axes(y=[ColumnRef(key="revenue", agg="raw")]), limit=500),
+            messy_catalog,
+            messy_glob,
+        )
+        assert response.meta.row_count > 1
+        assert response.columns[0].key == "y_0"
+        assert all(isinstance(row["y_0"], (int, float)) for row in response.rows)
 
     def test_filter_reduces_rows(self, messy_catalog, messy_glob):
         unfiltered = run_query(by_region(), messy_catalog, messy_glob)

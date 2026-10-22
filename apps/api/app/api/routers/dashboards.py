@@ -55,14 +55,19 @@ def _validate(config: DashboardConfig, db: Session) -> list[WidgetIssue]:
     catalogs: dict[tuple[str, str], dict] = {}
 
     for widget in config.widgets:
-        if widget.query is None or not widget.datasetId or not widget.sheetId:
+        if widget.query is None:
             continue
-        cache_key = (widget.datasetId, widget.sheetId)
+        # The widget may name its dataset either way; the query is the
+        # authoritative source, so fall back to it rather than skipping
+        # validation for a widget that simply forgot the redundant field.
+        dataset_id = widget.datasetId or widget.query.dataset_id
+        sheet_id = widget.sheetId or widget.query.sheet_id
+        if not dataset_id or not sheet_id:
+            continue
+        cache_key = (dataset_id, sheet_id)
         if cache_key not in catalogs:
             try:
-                catalogs[cache_key] = dataset_service.build_catalog(
-                    db, widget.datasetId, widget.sheetId
-                )
+                catalogs[cache_key] = dataset_service.build_catalog(db, dataset_id, sheet_id)
             except Exception:  # noqa: BLE001 - a missing dataset is a widget issue
                 catalogs[cache_key] = {}
         catalog = catalogs[cache_key]

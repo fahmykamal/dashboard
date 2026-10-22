@@ -28,6 +28,9 @@ htmlcov/
 /tmp/
 *.parquet
 /uploads/
+/apps/api/data/
+*.db
+*.sqlite3
 
 # --- Editors / OS ---
 .vscode/

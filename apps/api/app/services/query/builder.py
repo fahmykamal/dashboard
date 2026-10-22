@@ -37,6 +37,9 @@ _AGGREGATE_SQL: dict[str, str] = {
     "median": "MEDIAN({col})",
     "p90": "QUANTILE_CONT({col}, 0.9)",
     "stddev": "STDDEV({col})",
+    # "raw" selects the value itself instead of aggregating it. It is how the
+    # client gets individual rows for a scatter plot, a histogram or a boxplot.
+    "raw": "{col}",
 }
 
 _TIME_TRUNC: dict[str, str] = {
@@ -229,7 +232,7 @@ def compile_query(
 
     # --- Measures ----------------------------------------------------------
     # Aggregations that work on any column, not just measures.
-    _ANY_COLUMN_AGGS = {"count_distinct"}
+    _ANY_COLUMN_AGGS = {"count_distinct", "raw"}
 
     y_outputs: list[tuple[str, CatalogColumn, str]] = []
 
@@ -253,6 +256,14 @@ def compile_query(
     if not select_parts:
         raise QueryValidationError(
             "QUERY_VALIDATION_FAILED", "A query must select at least one column."
+        )
+
+    # A raw selection returns individual rows, so it cannot be grouped.
+    if any(agg == "raw" for _, _, agg in y_outputs) and (spec.axes.x or spec.axes.series):
+        raise QueryValidationError(
+            "QUERY_VALIDATION_FAILED",
+            "A raw value selection cannot be grouped. Remove the category axis, "
+            "or use an aggregate instead.",
         )
 
     sql = f"SELECT {', '.join(select_parts)}\nFROM read_parquet(?)"
